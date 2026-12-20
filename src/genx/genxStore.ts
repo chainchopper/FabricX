@@ -68,10 +68,19 @@ interface GenxPrefs {
   followed: string[];
   juiceLifetime: number;
   settledMissions: string[];
+  /** Conjecture shard record ids already settled into the
+   *  Juice ledger (Dec 17, 2026 slice) — settlement is once
+   *  per verified record, exactly like missions. */
+  settledConjectures: string[];
 }
 
 let selfId: string | null = null;
-let prefs: GenxPrefs = { followed: [], juiceLifetime: 0, settledMissions: [] };
+let prefs: GenxPrefs = {
+  followed: [],
+  juiceLifetime: 0,
+  settledMissions: [],
+  settledConjectures: [],
+};
 let prefsLoaded = false;
 
 let snapshot: GenxSnapshot = {
@@ -132,6 +141,11 @@ export async function ensureGenxPrefsLoaded(): Promise<void> {
           ? r.settledMissions
               .filter((x): x is string => typeof x === "string")
               .slice(-256)
+          : [],
+        settledConjectures: Array.isArray(r.settledConjectures)
+          ? r.settledConjectures
+              .filter((x): x is string => typeof x === "string")
+              .slice(-512)
           : [],
       };
       snapshot = {
@@ -410,4 +424,28 @@ export function setGenxSpectating(participantId: string | null): void {
   if (snapshot.spectating === participantId) return;
   snapshot = { ...snapshot, spectating: participantId };
   emit();
+}
+
+/**
+ * Settle a verified conjecture shard into this device's
+ * Juice ledger (Dec 17, 2026 slice) — once per record id,
+ * persisted with the same prefs as mission settlement. The
+ * caller (ConjectureCards) must only call this with a record
+ * whose verification actually passed (deterministic re-run
+ * match, or a citation that resolved); this function is the
+ * ledger door, not the verifier. Returns true when this
+ * call settled (false = already settled, nothing paid twice).
+ */
+export function settleConjectureJuice(recordId: string, juice: number): boolean {
+  if (!recordId || !(juice > 0) || !Number.isFinite(juice)) return false;
+  if (prefs.settledConjectures.includes(recordId)) return false;
+  prefs = {
+    ...prefs,
+    settledConjectures: [...prefs.settledConjectures, recordId],
+    juiceLifetime: prefs.juiceLifetime + juice,
+  };
+  snapshot = { ...snapshot, juiceLifetime: prefs.juiceLifetime };
+  persistPrefs();
+  emit();
+  return true;
 }

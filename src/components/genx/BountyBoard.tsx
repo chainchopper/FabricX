@@ -34,6 +34,7 @@ import {
 } from "../../genx/boardData";
 import type { GenxJobStatus } from "../../genx/genxTypes";
 import { colors, radius, spacing } from "../../theme/tokens";
+import ConjectureCards from "./ConjectureCards";
 
 const STATUS_LABEL: Record<GenxJobStatus, string> = {
   open: "OPEN",
@@ -345,8 +346,13 @@ function Card({
 }
 
 export default function BountyBoard(props: BountyBoardProps) {
-  const [filter, setFilter] = useState<"all" | "room-fold" | "node-job">("all");
-  const cards = props.cards.filter((c) => filter === "all" || c.def.kind === filter);
+  const [filter, setFilter] = useState<
+    "all" | "room-fold" | "node-job" | "conjectures"
+  >("all");
+  const cards = props.cards.filter(
+    (c) => filter === "all" || c.def.kind === filter
+  );
+  const showConjectures = filter === "all" || filter === "conjectures";
   const open = cards.filter((c) => c.status === "open");
   const inProgress = cards.filter((c) => c.status === "running");
   const done = cards.filter((c) => c.status === "complete" || c.status === "failed");
@@ -356,6 +362,7 @@ export default function BountyBoard(props: BountyBoardProps) {
         <Chip label="All jobs" active={filter === "all"} onPress={() => setFilter("all")} />
         <Chip label="Room jobs" active={filter === "room-fold"} onPress={() => setFilter("room-fold")} />
         <Chip label="Node jobs" active={filter === "node-job"} onPress={() => setFilter("node-job")} />
+        <Chip label="Conjectures" active={filter === "conjectures"} onPress={() => setFilter("conjectures")} />
       </View>
       {/* The board's ONE empty state (Slice 43): this is the only
           place board-empty copy renders — the layer's field card
@@ -366,13 +373,13 @@ export default function BountyBoard(props: BountyBoardProps) {
           belongs only to a guest, before the host's posts arrive.
           A filter that excludes every posted job is a different
           state from an empty board and says so. */}
-      {props.cards.length === 0 ? (
+      {props.cards.length === 0 && filter !== "conjectures" ? (
         <Text style={{ color: colors.textDim, fontSize: 11 }}>
           {props.isHost
             ? "Posting the seed bounties…"
             : "Waiting for the room's host to post the seed bounties…"}
         </Text>
-      ) : cards.length === 0 ? (
+      ) : cards.length === 0 && !showConjectures ? (
         <Text style={{ color: colors.textDim, fontSize: 11 }}>
           Nothing under this filter — every job on the board is under All jobs.
         </Text>
@@ -401,6 +408,9 @@ export default function BountyBoard(props: BountyBoardProps) {
           ))}
         </>
       ) : null}
+      {/* Conjecture cards (Dec 17, 2026 slice): leads to check,
+          beside the bounty alpha cards in the same board. */}
+      {showConjectures ? <ConjectureCards /> : null}
     </View>
   );
 }
